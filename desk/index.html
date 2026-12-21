@@ -121,8 +121,12 @@
   .tlhead b { font: 500 22px var(--serif); }
   #tlBody { padding: 16px; }
   .flow { position: relative; }
-  .flow svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .flow > svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
   .colhead { position: absolute; top: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .colhead small { display: block; margin-top: 2px; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--moss); }
+  .allp { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 14px; margin-top: 18px; }
+  .grp { border-top: 1px solid var(--line); } .grp:first-child { border-top: none; }
+  .grp > summary { cursor: pointer; padding: 14px 2px; font: 500 18px var(--serif); } .grp > summary span { color: var(--dim); font: 14px var(--sans); margin-left: 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1px solid #3f5a49; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--dim); background: none; }
   .plist li .t button { background: none; border: none; padding: 0; text-align: left; }
@@ -146,6 +150,8 @@
   .tcard { position: absolute; width: 250px; border-radius: 12px; border: 1px solid var(--line); background: var(--side); padding: 10px 12px; text-align: left; display: flex; flex-direction: column; gap: 4px; cursor: pointer; overflow: hidden; }
   .tcard .ft { font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tcard .fs { font-size: 12px; color: var(--dim); margin-top: auto; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tcard .fs svg { flex: 0 0 auto; }
+  .tcard .fs > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tcard .tl { font-size: 12.5px; line-height: 1.35; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .tcard .tl b { color: var(--ink); font-weight: 500; }
   .tcard .tl.none { font-style: italic; }
@@ -156,11 +162,11 @@
   .tcard.done .fs { color: var(--moss); }
   .tcard.locked { opacity: .65; border-style: dashed; }
   .tcard.goal { cursor: default; border-color: var(--brass-hi); background: var(--card); justify-content: center; }
-  .tcard.goal .gt { font: 500 19px/1.2 var(--serif); }
+  .tcard.goal .gt { font: 500 19px/1.2 var(--serif); display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; flex: 0 0 auto; }
   .tcard.goal .bar { display: block; }
   .tcard.sel { outline: 2px solid var(--brass-hi); outline-offset: 3px; }
   .gl.mid { font: 500 12px var(--sans); fill: var(--ink); }
-  #allSvg { width: 100%; height: 760px; display: block; cursor: grab; touch-action: none; user-select: none; }
+  #allSvg { width: 100%; min-height: 560px; display: block; cursor: grab; touch-action: none; user-select: none; }
   #allSvg.dragging { cursor: grabbing; }
   #allSvg .gn { cursor: pointer; transition: opacity .15s; }
   #allSvg .ge { transition: opacity .15s; }
@@ -329,8 +335,8 @@
       </section>
 
       <section id="v-today" class="view-sec hidden"><h2 class="view">Today's plan</h2><div class="panel" style="margin-top:18px"><div class="pad"><ol class="list" id="todayList"></ol></div></div>
-        <h2 class="view" style="margin-top:28px;font-size:24px">Daily anchors and other open items</h2><div class="panel" style="margin-top:14px"><div class="pad"><ul class="list" id="openList"></ul></div></div></section>
-      <section id="v-projects" class="view-sec hidden"><div class="ptop"><h2 class="view">Projects</h2><button class="btn small" id="allBrainBtn">All projects as one brain</button></div><div id="allProjects" style="display:flex;flex-direction:column;gap:14px;margin-top:18px"></div></section>
+        <h2 class="view" style="margin-top:28px;font-size:24px">Everything else that’s open</h2><div class="panel" style="margin-top:14px"><div class="pad" id="openList"></div></div></section>
+      <section id="v-projects" class="view-sec hidden"><div class="ptop"><h2 class="view">Projects</h2><button class="btn small" id="allBrainBtn">All projects as one brain</button></div><div id="allProjects" class="allp"></div></section>
       <section id="v-project" class="view-sec hidden">
         <div class="ptop">
           <button class="linkbtn" id="projBack">← Back</button>
@@ -521,6 +527,7 @@
 
   // ---------- reading ----------
   const plain = (s) => (s || '').replace(/[`*_]/g, '').trim();
+  const cadence = (e) => { const r = (e || '').match(/^(\d+)-(\d+) days$/); return !e ? '' : r && r[1] === r[2] ? (r[1] === '1' ? 'every day' : `every ${r[1]} days`) : /^(daily|weekly|monthly)$/.test(e) ? e : `every ${e}`; };
   // "Step text · matters 6/10 · #15 of 46 across projects" → the step; "waits for X" kept apart
   const stepParts = (text) => { const bits = text.split(' · '); return { title: plain(bits[0].replace(/: (?:YOU|DEV|TEST)(?: \+ \w+)?$/, '')), waits: (bits.find((b) => /^waits for /.test(b)) || '').replace(/^waits for /, '') }; };
   // the project that comes after today's, from "project day: Harmonic (next: Card Inventory, tomorrow)"
@@ -566,7 +573,7 @@
       b.innerHTML = '<div style="flex:1 1 auto;min-width:0"><div class="kicker k">Today’s project too</div><div class="name"></div><div class="dim"></div></div><span style="color:var(--brass);font-weight:600;white-space:nowrap">Open the project</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e0a050" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
       b.querySelector('.name').textContent = q.name;
       const ready = q.steps.filter((x) => !stepParts(x.text).waits).length;
-      b.querySelector('.dim').textContent = `${ready} step${ready === 1 ? '' : 's'} ready` + (q.every ? ` · every ${q.every}` : '');
+      b.querySelector('.dim').textContent = `${ready} step${ready === 1 ? '' : 's'} ready` + (q.every ? ` · ${cadence(q.every)}` : '');
       projectLink(b, q.name);
       sec.appendChild(b); $('projMore').appendChild(sec);
     }
@@ -583,7 +590,7 @@
     const ready = parts.filter((s) => !s.waits), waiting = parts.filter((s) => s.waits);
     if (isToday) {
       $('projName').textContent = p.name;
-      $('projSummary').textContent = `${ready.length} step${ready.length === 1 ? '' : 's'} ready` + (waiting.length ? ` · ${waiting.length} waiting on another step` : '') + (p.every ? ` · every ${p.every}` : '');
+      $('projSummary').textContent = `${ready.length} step${ready.length === 1 ? '' : 's'} ready` + (waiting.length ? ` · ${waiting.length} waiting on another step` : '') + (p.every ? ` · ${cadence(p.every)}` : '');
     }
     box.innerHTML = '';
     const h = document.createElement('div'); h.className = 'sub'; h.textContent = 'Ready, most important first'; box.appendChild(h);
@@ -625,21 +632,28 @@
     });
     for (const li of ol.children) li.querySelector('.n').style.cssText = 'width:72px;flex-basis:72px';
     if (!items.length) ol.appendChild(row('', 'Nothing planned for the rest of today.', '', [], false));
-    const ul = $('openList'); ul.innerHTML = '';
+    const box = $('openList'), was = new Set([...box.querySelectorAll('details[open]')].map((d) => d.dataset.k)), first = !box.children.length; box.innerHTML = '';
     const open = (next.today || []).map((t, i) => ({ t, ids: (next.todayIds || [])[i] || [] })).filter((x) => !(x.ids.length && x.ids.every((id) => isDoneLocally.has(id))));
-    for (const x of open) ul.appendChild(row('', plain(x.t), '', x.ids, false));
-    if (!open.length) ul.appendChild(row('', 'All done.', '', [], false));
+    const anchors = new Set((next.anchorIds || []).flat()), kind = (x) => x.ids.some((id) => anchors.has(id)) ? 'anchors' : x.ids.some((id) => /-CADENCE@/.test(id)) ? 'projects' : x.ids.some((id) => /@\d{4}-/.test(id)) ? 'regular' : 'todos';
+    for (const [k, name] of [['anchors', 'Daily anchors'], ['todos', 'To-dos'], ['regular', 'Regular chores and routines'], ['projects', 'Project check-ins']]) {
+      const list = open.filter((x) => kind(x) === k); if (!list.length) continue;
+      const d = document.createElement('details'); d.className = 'grp'; d.dataset.k = k; d.open = first ? k === 'anchors' || k === 'todos' : was.has(k);
+      const h = document.createElement('summary'), c = document.createElement('span'); c.textContent = list.length; h.append(name, c);
+      const ul = document.createElement('ul'); ul.className = 'list'; for (const x of list) ul.appendChild(row('', plain(x.t), '', x.ids, false));
+      d.append(h, ul); box.appendChild(d);
+    }
+    if (!open.length) box.textContent = 'All done.';
   }
   function drawAllProjects() {
     const box = $('allProjects'); box.innerHTML = '';
-    const tp = todayProject();
-    for (const p of next.projects) {
+    const tp = todayProjects();
+    for (const p of [...next.projects].sort((a, b) => tp.includes(b) - tp.includes(a))) {
       const d = document.createElement('section'); d.className = 'panel';
       const s = document.createElement('a'); s.className = 'proj-head';
       s.innerHTML = '<div style="flex:1 1 auto;min-width:0"><div class="kicker k"></div><div class="name"></div><div class="dim"></div></div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e0a050" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
       s.querySelector('.kicker').textContent = todayProjects().includes(p) ? "Today's project" : 'Project';
       s.querySelector('.name').textContent = p.name;
-      s.querySelector('.dim').textContent = `${p.steps.length} open` + (p.every ? ` · every ${p.every}` : '');
+      s.querySelector('.dim').textContent = `${p.steps.length} open` + (p.every ? ` · ${cadence(p.every)}` : '');
       projectLink(s, p.name);
       d.appendChild(s); box.appendChild(d);
     }
@@ -824,6 +838,11 @@
   const WHO = { YOU: 'you', DEV: 'a coding agent', TEST: 'a real-device test' };
   const whoWords = (w) => w ? w.split(' + ').map((x) => WHO[x] || x).join(' + ') : '';
   const humanize = (id, key) => { const s = id.replace(new RegExp('^' + key + '-'), '').replace(/-S(\d+)$/, ' step $1').toLowerCase().replace(/-/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+  const stepOf = (t) => { const x = (t || '').match(/^(.+?): step (\d+) of (\d+), (?:\d+(?:\.\d+)+ )?(.+)$/); return x ? { flow: x[1], n: x[2], of: x[3], text: x[4][0].toUpperCase() + x[4].slice(1) } : { flow: '', text: t || '' }; };
+  // what a locked card waits for: "step 2" when it's the same routine, else the other step's own words
+  const waitWords = (s, before) => { const me = stepOf(s.title).flow; return `After: ${before.map((x) => { const o = stepOf(x.title); return me && o.flow === me ? `step ${o.n}` : o.text; }).join(', ')}`; };
+  const nth = (s) => { const x = stepOf(s.title); return x.flow && `Step ${x.n} of ${x.of}`; };
+  const smallLine = (f, text, lock) => { f.innerHTML = lock ? LOCK : ''; const t = document.createElement('span'); t.textContent = t.title = text; f.appendChild(t); };
   const shortDate = (d) => { const m = (d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
   // a project's key from its name: the projects file first, then the "### Project: <name>" heading its steps sit under
   function keyFor(name) {
@@ -894,7 +913,7 @@
     if (sel && !model.byId.has(sel)) sel = null;
     const m = model, n = (st) => own(m).filter((s) => s.state === st).length;
     $('pKicker').textContent = todayProjects().some((p) => p.name === m.name) ? "Today's project" : 'Project';
-    $('pSummary').textContent = [m.goal && `Goal: ${m.goal}${m.goalPct != null ? ` (${m.goalPct}%)` : ''}`, `${n('ready')} ready now`, n('locked') && `${n('locked')} locked`, `${n('done')} done`, m.every && `every ${m.every}`].filter(Boolean).join(' · ');
+    $('pSummary').textContent = [m.goal && `Goal: ${m.goal}${m.goalPct != null ? ` (${m.goalPct}%)` : ''}`, `${n('ready')} ready now`, n('locked') && `${n('locked')} locked`, `${n('done')} done`, m.every && cadence(m.every)].filter(Boolean).join(' · ');
     for (const b of document.querySelectorAll('[data-pv]')) b.classList.toggle('on', b.dataset.pv === pv);
     $('pFlow').classList.toggle('hidden', pv === 'brain');
     $('pGraph').classList.toggle('hidden', pv !== 'brain');
@@ -1006,7 +1025,7 @@
       b.className = `tcard ${s.state === 'saved' ? 'done' : s.state}` + (sel === s.id ? ' sel' : ''); b.dataset.id = s.id;
       b.tabIndex = 0; b.setAttribute('role', 'button'); b.title = s.title;
       b.onclick = () => select(s.id); b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(s.id); } };
-      const t = document.createElement('span'); t.className = 'ft'; t.textContent = s.title; b.appendChild(t);
+      const t = document.createElement('span'); t.className = 'ft'; t.textContent = stepOf(s.title).text; b.appendChild(t);
       if (kind === 'done') {
         const line = (label, text, cls) => { const d = document.createElement('span'); d.className = 'tl ' + (cls || ''); const k = document.createElement('b'); k.textContent = label + ' '; d.append(k, text); b.appendChild(d); };
         if (s.cameUp) line('Came up:', s.cameUp);
@@ -1022,8 +1041,8 @@
       }
       const f = document.createElement('span'); f.className = 'fs';
       const before = s.after.map((a) => m.byId.get(a)).filter((x) => x && ['ready', 'locked'].includes(x.state));
-      if (s.state === 'locked') { f.innerHTML = LOCK; f.append(` After: ${before.map((x) => x.title).join(', ')}`); }
-      else f.textContent = s.state === 'saved' ? '✓ Saved, the planner is updating' : [`Ready`, s.who && whoWords(s.who), s.matters != null && `matters ${s.matters}/10`, areaName(m, s.area)].filter(Boolean).join(' · ');
+      if (s.state === 'locked') { smallLine(f, waitWords(s, before), true); }
+      else smallLine(f, s.state === 'saved' ? '✓ Saved, the planner is updating' : [`Ready`, nth(s), s.who && whoWords(s.who), s.matters != null && `matters ${s.matters}/10`, areaName(m, s.area)].filter(Boolean).join(' · '));
       b.appendChild(f);
       return b;
     };
@@ -1052,7 +1071,12 @@
     const lv = (id, seen = new Set()) => { if (level.has(id)) return level.get(id); if (seen.has(id)) return 0; seen.add(id); const ps = preds.get(id); const v = ps.length ? 1 + Math.max(...ps.map((p) => lv(p.from, seen))) : 0; level.set(id, v); return v; };
     const chain = steps.filter((s) => linked.has(s.id)); chain.forEach((s) => lv(s.id));
     const cols = []; for (const s of chain) (cols[level.get(s.id)] ||= []).push(s);
-    const dense = cols.filter(Boolean); dense.forEach((c) => c.sort(order));
+    // the first column by importance; each later step level with the ones it follows, so the lines run straight
+    const dense = cols.filter(Boolean), at = new Map();
+    dense.forEach((c, i) => {
+      const mid = (s) => { const ps = preds.get(s.id).map((p) => at.get(p.from)).filter((x) => x != null); return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : 1e6; };
+      c.sort(i ? (a, b) => mid(a) - mid(b) || order(a, b) : order).forEach((s, j) => at.set(s.id, j - (c.length - 1) / 2));
+    });
     const affects = new Map(); for (const [id, ps] of preds) for (const p of ps) if (p.kind === 'first') { if (!affects.has(p.from)) affects.set(p.from, []); affects.get(p.from).push(id); }
     return { cols: dense, preds, affects, free: steps.filter((s) => !linked.has(s.id)) };
   }
@@ -1082,15 +1106,19 @@
   };
   function drawFlow(m) {
     const box = $('pFlow'); box.innerHTML = '';
-    const F = flowCols(m), st = flowState(m, F);
+    const F = flowCols(m), any = !F.cols.length && F.free.length > 0;
+    // nothing linked yet: its steps stand in one column, any order, so the chart is never empty
+    if (any) { const now = F.free.filter((s) => !isDoneS(s) || doneDay(s) >= today()).sort(order); F.cols = [(now.length ? now : F.free).slice(0, 8)]; }
+    const st = flowState(m, F), alone = F.free.filter((s) => !isDoneS(s) && !(any && F.cols[0].includes(s))).length;
     const panel = document.createElement('section'); panel.className = 'panel';
     panel.innerHTML = '<div class="pad" style="padding-bottom:0"><div class="kicker">Flow</div><p class="dim" style="margin:6px 0 0">Left goes first. A solid line means “finish this to unlock that”; a dotted line means “do this first, it affects that”. Up to four columns at a time; “See the whole timeline” shows everything.</p></div>';
     box.appendChild(panel);
     if (!F.cols.length) {
       const p = document.createElement('p'); p.className = 'dim pad'; p.style.margin = '0';
-      p.textContent = 'No step in this project unlocks or comes before another yet, so there’s nothing to chart. They’re all in the Task list.';
+      p.textContent = 'No steps in this project yet.';
       panel.appendChild(p); return;
     }
+    if (any) panel.querySelector('p').textContent = 'None of these has to wait for another, so take them in any order. The top one matters most.';
     const win = F.cols.slice(st.start, st.end);
     const anchor = win[0].every(isDoneS);
     const tucked = (s, ci) => isDoneS(s) && doneDay(s) < st.day && !(ci === 0 && anchor);
@@ -1099,8 +1127,8 @@
     let open = 0;
     const cols = win.map((c, ci) => {
       const items = c.filter((s) => !tucked(s, ci)), hid = c.length - items.length;
-      const head = c.every(isDoneS) ? 'Done' : ['Now', 'Next', 'Then', 'After that'][Math.min(open++, 3)];
-      return { head: head + (hid ? ` · ${hid} done earlier, tucked away` : ''), items, kind: 'win' };
+      const head = c.every(isDoneS) ? 'Done' : any ? 'Any order' : ['Now', 'Next', 'Then', 'After that'][Math.min(open++, 3)];
+      return { head, sub: hid ? `${hid} done earlier` : '', items, kind: 'win' };
     });
     if (quickItems.length) cols.push({ head: 'Quick wins · use the momentum', items: quickItems, kind: 'quick' });
     cols.push({ head: 'Goal', items: [{ id: '#goal' }], kind: 'goal' });
@@ -1136,7 +1164,7 @@
     // layout
     const wrap = document.createElement('div'); wrap.className = 'flowwrap';
     const flow = document.createElement('div'); flow.className = 'flow'; wrap.appendChild(flow); panel.appendChild(wrap);
-    const GX = 44, W = cardWidth(Math.max(300, wrap.clientWidth - 44), cols.length, GX), GY = 16, TOP = 30, hOf = (s, kind) => (kind === 'goal' ? 130 : isDoneS(s) && s.f.solution ? 122 : 100);
+    const GX = 44, W = cardWidth(Math.max(300, wrap.clientWidth - 44), cols.length, GX), GY = 16, TOP = cols.some((c) => c.sub) ? 46 : 30, goalH = 88 + 23 * Math.max(2, Math.min(6, Math.ceil((m.goal || `${m.name}: no goal written yet`).length * 9.2 / (W - 26)))), hOf = (s, kind) => (kind === 'goal' ? goalH : isDoneS(s) && s.f.solution ? 122 : 100);
     const pos = new Map();
     const colH = cols.map((c) => c.items.reduce((h, s) => h + hOf(s, c.kind) + GY, -GY));
     const tall = Math.max(...colH, 100);
@@ -1163,7 +1191,7 @@
     const gp = pos.get('#goal'), last = cols[cols.length - 2];
     if (gp && last) for (const s of last.items) { const p = pos.get(s.id); if (p) curve(p, gp, '#7fa38a', 1.4, '2 5', 'fM'); }
     flow.appendChild(svg);
-    cols.forEach((c, ci) => { const h = document.createElement('div'); h.className = 'colhead' + (c.kind === 'quick' ? ' q' : ''); h.style.left = ci * (W + GX) + 'px'; h.style.width = W + 'px'; h.textContent = c.head; flow.appendChild(h); });
+    cols.forEach((c, ci) => { const h = document.createElement('div'); h.className = 'colhead' + (c.kind === 'quick' ? ' q' : ''); h.style.left = ci * (W + GX) + 'px'; h.style.width = W + 'px'; h.textContent = c.head; if (c.sub) { const b = document.createElement('small'); b.textContent = c.sub; h.appendChild(b); } flow.appendChild(h); });
     const all = own(m), doneN = all.filter(isDoneS).length;
     for (const c of cols) for (const s of c.items) {
       const p = pos.get(s.id), b = document.createElement('div');
@@ -1180,17 +1208,17 @@
       b.className = `tcard ${s.state === 'saved' ? 'done' : s.state}` + (c.kind === 'quick' ? ' quick' : '') + (sel === s.id ? ' sel' : '');
       b.dataset.id = s.id; b.tabIndex = 0; b.setAttribute('role', 'button'); b.title = s.title;
       b.onclick = () => select(s.id); b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(s.id); } };
-      const t = document.createElement('span'); t.className = 'ft'; t.textContent = s.title; b.appendChild(t);
+      const t = document.createElement('span'); t.className = 'ft'; t.textContent = stepOf(s.title).text; b.appendChild(t);
       const f = document.createElement('span'); f.className = 'fs';
       if (isDoneS(s)) {
         if (s.f.solution) { const d = document.createElement('span'); d.className = 'tl'; const k = document.createElement('b'); k.textContent = 'Came out of it: '; d.append(k, s.f.solution); b.appendChild(d); }
         f.textContent = s.state === 'saved' ? '✓ Saved, the planner is updating' : `✓ Done${s.date ? ' ' + shortDate(s.date) : ''}`;
       } else if (s.state === 'locked') {
         const waits = (s.after || []).map((a) => m.byId.get(a)).filter((x) => x && !isDoneS(x));
-        f.innerHTML = LOCK; f.append(` After: ${waits.map((x) => x.title).join(', ')}`);
+        smallLine(f, waitWords(s, waits), true);
       } else {
         const aff = (F.affects.get(s.id) || []).filter((id) => !isDoneS(m.byId.get(id))).length;
-        f.textContent = ['Ready', aff && `do first: affects ${aff}`, s.who && whoWords(s.who), c.kind === 'quick' && 'quick'].filter(Boolean).join(' · ');
+        smallLine(f, [aff ? `Do first: affects ${aff}` : 'Ready', nth(s), s.who && whoWords(s.who), c.kind === 'quick' && 'quick'].filter(Boolean).join(' · '));
       }
       b.appendChild(f);
       if (pd?.pending?.has(s.id)) { const v = document.createElement('span'); v.className = 'vdot'; v.title = 'Its reasoning still needs checking'; b.appendChild(v); }
@@ -1200,7 +1228,7 @@
     // Reorganize: tucked in at the bottom, and asked twice
     const bar = document.createElement('div'); bar.className = 'flowbar';
     const info = document.createElement('span');
-    info.textContent = `Columns ${st.start + 1}–${Math.min(st.end, F.cols.length)} of ${F.cols.length}` + (st.start ? ` · ${st.start} finished column${st.start === 1 ? '' : 's'} folded away` : '') + (F.cols.length > st.end ? ` · ${F.cols.length - st.end} more later` : '');
+    info.textContent = (any ? 'Any order' : `Columns ${st.start + 1}–${Math.min(st.end, F.cols.length)} of ${F.cols.length}`) + (st.start ? ` · ${st.start} finished column${st.start === 1 ? '' : 's'} folded away` : '') + (F.cols.length > st.end ? ` · ${F.cols.length - st.end} more later` : '') + (alone ? ` · ${alone} more step${alone === 1 ? ' stands' : 's stand'} alone, in the Task list` : '');
     const ctl = document.createElement('div'); ctl.className = 'row';
     const mk = (t, f, primary) => { const x = document.createElement('button'); x.className = 'btn small' + (primary ? ' primary' : ''); x.textContent = t; x.onclick = f; return x; };
     const say = (t) => Object.assign(document.createElement('span'), { textContent: t });
@@ -1294,7 +1322,7 @@
       g.appendChild(c);
       const t = document.createElementNS(NS, 'text'); t.classList.add('gl'); if (n.kind === 'hub') t.classList.add('big'); if (n.kind === 'area') t.classList.add('mid');
       t.setAttribute('text-anchor', 'middle'); t.setAttribute('y', n.r + 14);
-      n.short = n.quiet ? '' : n.kind === 'hub' || n.label.length <= 24 ? n.label : n.label.slice(0, n.label.lastIndexOf(' ', 22) > 10 ? n.label.lastIndexOf(' ', 22) : 22) + '…';
+      const own = stepOf(n.label).text; n.short = n.quiet ? '' : n.kind === 'hub' || own.length <= 24 ? own : own.slice(0, own.lastIndexOf(' ', 22) > 10 ? own.lastIndexOf(' ', 22) : 22) + '…';
       n.full = n.label.length > 70 ? n.label.slice(0, 68) + '…' : n.label;
       t.textContent = n.short; n.t = t;
       g.appendChild(t);
@@ -1302,19 +1330,48 @@
       gN.appendChild(g); n.el = g;
     }
     G = { nodes, L, svg, W, H, alpha: 1, drag: null };
+    // Names never print over each other or over a dot: the big ones first, each below, above or beside its dot. One that
+    // has no room waits for the mouse, which shows it in full.
+    const RANK = (n) => (n.kind === 'hub' ? 0 : n.kind === 'area' ? 1 : n.state === 'ready' ? 2 : 3);
+    const named = nodes.filter((n) => n.short).sort((a, b) => RANK(a) - RANK(b) || b.r - a.r);
+    const placeNames = () => {
+      const taken = nodes.map((n) => [n.x - n.r, n.y - n.r, n.x + n.r, n.y + n.r, n]);
+      for (const n of named) {
+        n.t.textContent = n.short; const w = n.w ||= n.t.getComputedTextLength() || n.short.length * 6, h = n.kind === 'hub' ? 17 : 14, r = n.r;
+        let fit = null, least = null;
+        for (const [x, y, side] of [[0, r + 14, 'middle'], [0, -r - 6, 'middle'], [r + 6, 4, 'start'], [-r - 6, 4, 'end']]) {
+          const x0 = n.x + x - (side === 'middle' ? w / 2 : side === 'end' ? w : 0), y1 = n.y + y + 3, b = [x0, y1 - h, x0 + w, y1];
+          if (b[0] < 2 || b[2] > W - 2 || b[1] < 2 || b[3] > H - 2) continue;
+          const hits = taken.filter((o) => o[4] !== n && o[0] < b[2] && o[2] > b[0] && o[1] < b[3] && o[3] > b[1]).length;
+          if (!least || hits < least[4]) least = [x, y, side, b, hits];
+          if (!hits) { fit = least; break; }
+        }
+        if (!fit && n.kind === 'hub') fit = least;
+        n.room = !!fit;
+        const [x, y, side] = fit || [0, r + 14, 'middle'];
+        n.t.setAttribute('x', x); n.t.setAttribute('y', y); n.t.setAttribute('text-anchor', side);
+        if (fit) taken.push(fit[3]);
+      }
+      highlight(G.over ?? sel);
+    };
+    G.placeNames = placeNames;
     const nb = new Map(nodes.map((n) => [n.id, new Set([n.id])]));
     for (const l of L) { nb.get(l.s.id).add(l.t.id); nb.get(l.t.id).add(l.s.id); }
     G.nb = nb;
+    const packs = [...nodes.reduce((g, n) => g.set(n.home || null, [...(g.get(n.home || null) || []), n]), new Map()).values()];
     const step = () => {
       const a = G.alpha;
-      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
-        const p = nodes[i], q = nodes[j]; let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy || 1; const d = Math.sqrt(d2);
+      for (const pack of packs) for (let i = 0; i < pack.length; i++) for (let j = i + 1; j < pack.length; j++) {
+        const p = pack[i], q = pack[j]; let dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy || 1; const d = Math.sqrt(d2);
         if (d > (tune.reach || 420)) continue; const f = (p.kind === 'hub' && q.kind === 'hub' ? HUBS : REPEL) / d2 * a; dx /= d; dy /= d; p.vx -= dx * f; p.vy -= dy * f; q.vx += dx * f; q.vy += dy * f;
       }
-      for (const l of L) { const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, d = Math.hypot(dx, dy) || 1, k = l.kind === 'similar' ? 0.01 : l.kind === 'after' ? 0.02 : 0.05, f = (d - lenOf[l.kind]) * k * a; l.s.vx += dx / d * f; l.s.vy += dy / d * f; l.t.vx -= dx / d * f; l.t.vy -= dy / d * f; }
+      for (const l of L) { if (l.s.home !== l.t.home) continue; const dx = l.t.x - l.s.x, dy = l.t.y - l.s.y, d = Math.hypot(dx, dy) || 1, k = l.kind === 'similar' ? 0.01 : l.kind === 'after' ? 0.02 : 0.05, f = (d - lenOf[l.kind]) * k * a; l.s.vx += dx / d * f; l.s.vy += dy / d * f; l.t.vx -= dx / d * f; l.t.vy -= dy / d * f; }
       for (const n of nodes) {
         if (n === G.drag) { n.vx = n.vy = 0; continue; }
-        n.vx += (W / 2 - n.x) * 0.003 * PULL * a; n.vy += (H / 2 - n.y) * 0.005 * PULL * a;
+        if (n.home) { // its project's patch: the project's own dot in the middle, nothing past the rim
+          const dx = n.x - n.home.x, dy = n.y - n.home.y, d = Math.hypot(dx, dy) || 1, rim = n.home.r - n.r - 4;
+          if (n.kind === 'hub') { n.vx -= dx * 0.2; n.vy -= dy * 0.2; } else if (d > rim) { n.x = n.home.x + dx / d * rim; n.y = n.home.y + dy / d * rim; }
+        } else { n.vx += (W / 2 - n.x) * 0.003 * PULL * a; n.vy += (H / 2 - n.y) * 0.005 * PULL * a; }
         n.vx *= 0.82; n.vy *= 0.82; n.x += n.vx; n.y += n.vy;
         n.x = Math.max(30, Math.min(W - 30, n.x)); n.y = Math.max(24, Math.min(H - 34, n.y));
       }
@@ -1325,8 +1382,8 @@
       for (const n of nodes) n.el.setAttribute('transform', `translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`);
     };
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (still) { for (let i = 0; i < 400; i++) step(); paint(); G.kick = () => { for (let i = 0; i < 40; i++) step(); paint(); }; }
-    else { for (let i = 0; i < 80; i++) step(); const g0 = G; const loop = () => { if (G !== g0) return; step(); paint(); anim = G.alpha > 0.02 || G.drag ? requestAnimationFrame(loop) : 0; }; G.kick = () => { if (!anim && G === g0) anim = requestAnimationFrame(loop); }; loop(); }
+    if (still) { for (let i = 0; i < 400; i++) step(); paint(); placeNames(); G.kick = () => { for (let i = 0; i < 40; i++) step(); paint(); placeNames(); }; }
+    else { for (let i = 0; i < 80; i++) step(); const g0 = G; let f = 0; const loop = () => { if (G !== g0) return; step(); paint(); anim = G.alpha > 0.02 || G.drag ? requestAnimationFrame(loop) : 0; if (!anim || f++ % 12 === 0) placeNames(); }; G.kick = () => { if (!anim && G === g0) anim = requestAnimationFrame(loop); }; loop(); }
     const pt = (e) => { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
     let downAt = null;
     const me = G; // this drawing (a click can open another page, which stops it)
@@ -1347,7 +1404,8 @@
   function highlight(id) {
     if (!G) return;
     const keep = id && G.nb.get(id);
-    for (const n of G.nodes) { n.el.classList.toggle('fade', !!keep && !keep.has(n.id)); n.t.textContent = keep && keep.has(n.id) ? n.full : n.short; }
+    G.over = id;
+    for (const n of G.nodes) { n.el.classList.toggle('fade', !!keep && !keep.has(n.id)); n.t.textContent = keep && keep.has(n.id) ? n.full : n.room === false ? '' : n.short; }
     for (const l of G.L) l.el.classList.toggle('fade', !!keep && !(l.s.id === id || l.t.id === id));
   }
   function drawBrain(m) {
@@ -1384,25 +1442,33 @@
   async function drawAllBrain(force) {
     if (!next) return;
     try { await planData(force); } catch (e) { status(e.message, true); return; }
-    const names = next.projects.map((p) => p.name);
-    const nodes = [], links = [], have = new Set(), where = new Map();
+    const nodes = [], links = [], have = new Set(), where = new Map(), svg = $('allSvg'), W = svg.clientWidth || 1240;
+    const patches = next.projects.map((p) => { const m = projectModel(p.name); return { name: p.name, m, r: 52 + 12.5 * Math.sqrt(own(m).length + m.areas.length) }; }).sort((a, b) => b.r - a.r);
+    const put = [];
+    for (const p of patches) for (let t = 0; ; t += 0.21) { // a spiral, wider than tall like the screen
+      const rad = 5 * t, x = Math.cos(t) * rad * 1.5, y = Math.sin(t) * rad;
+      if (put.every((o) => Math.hypot(o.x - x, o.y - y) >= o.r + p.r + 8)) { put.push(Object.assign(p, { x, y })); break; }
+    }
+    const edge = (f, w) => Math[f](...put.map((p) => p[w] + (f === 'max' ? p.r : -p.r))), x0 = edge('min', 'x'), y0 = edge('min', 'y'), wide = edge('max', 'x') - x0, tall = edge('max', 'y') - y0;
+    const fit = Math.min(1.15, (W - 16) / wide), H = Math.max(560, Math.ceil(tall * fit + 24));
+    for (const p of put) Object.assign(p, { x: (p.x - x0) * fit + (W - wide * fit) / 2, y: (p.y - y0) * fit + (H - tall * fit) / 2, r: p.r * fit });
+    svg.style.height = H + 'px';
     const node = (o) => { if (have.has(o.id)) return; have.add(o.id); nodes.push(o); };
-    names.forEach((name, i) => {
-      const m = projectModel(name), a = (i / names.length) * Math.PI * 2, cx0 = Math.cos(a) * 0.62, cy0 = Math.sin(a) * 0.62;
-      // each cluster starts as a small disc around its project, the same way every time
-      let k = 0; const at = () => { const r = 0.04 + 0.16 * Math.sqrt((k % 150) / 150), t = k++ * 2.399; return { x: cx0 + Math.cos(t) * r, y: cy0 + Math.sin(t) * r * 1.6 }; };
-      const cx = cx0, cy = cy0;
-      node({ id: 'p:' + m.key, kind: 'hub', goal: false, label: name, r: 18, x: cx, y: cy, project: name });
+    put.forEach((home) => {
+      const { m, name } = home, rel = (x, y) => ({ x: (x - W / 2) / (W / 2), y: (y - H / 2) / (H / 2), home });
+      // its dots start in a disc around the project, the same way every time
+      let k = 0; const at = () => { const r = home.r * (0.25 + 0.6 * Math.sqrt((k % 150) / 150)), t = k++ * 2.399; return rel(home.x + Math.cos(t) * r, home.y + Math.sin(t) * r); };
+      node({ id: 'p:' + m.key, kind: 'hub', goal: false, label: name, r: 16, ...rel(home.x, home.y), project: name });
       for (const ar of m.areas) { node({ id: `a:${m.key}:${ar.id}`, kind: 'area', label: ar.name, r: 8, ...at() }); links.push(['p:' + m.key, `a:${m.key}:${ar.id}`, 'area']); }
       const steps = own(m);
       if (steps.some((s) => !s.area)) { node({ id: `a:${m.key}:`, kind: 'area', unsorted: true, label: 'Unsorted', r: 7, ...at() }); links.push(['p:' + m.key, `a:${m.key}:`, 'area']); }
       for (const s of steps) { node({ id: s.id, kind: 'step', state: s.state, label: s.title, r: 4, ...at(), project: name, quiet: true }); where.set(s.id, name); links.push([`a:${m.key}:${s.area || ''}`, s.id, 'part']); }
       for (const s of steps) for (const x of s.similar) links.push([s.id, x.id, 'similar']);
     });
-    forceGraph($('allSvg'), 760, nodes, links, { area: 110, part: 48, after: 30, note: 20, similar: 260 }, (n) => {
+    forceGraph(svg, H, nodes, links, { area: 64, part: 30, after: 24, note: 20, similar: 60 }, (n) => {
       if (n.kind === 'hub') openProject(n.project);
       else if (n.kind === 'step') openProject(where.get(n.id), n.id);
-    }, { repel: 2600, hubs: 90000, gravity: 0.35, reach: 900 });
+    }, { repel: 900, reach: 260 });
   }
 
   // --- the panel on the right: one step, why it came up, its solution, its links, similar things solved before ---

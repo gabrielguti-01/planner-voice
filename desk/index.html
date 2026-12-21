@@ -45,6 +45,7 @@
   .nav svg { flex: 0 0 20px; }
   .nav .lbl { flex: 1 1 auto; }
   .nav .count { color: var(--dim); font-size: 13px; }
+  .nav.wait { position: relative; } .nav.wait::after { content: ""; position: absolute; left: 25px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--jade); box-shadow: 0 0 0 2px var(--side); }
   .sep { height: 1px; background: var(--line); margin: 8px 4px 10px; }
   .side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
 
@@ -267,10 +268,12 @@
     <button class="nav on" data-view="home" aria-label="Next action"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8l4 4-4 4"/></svg><span class="lbl">Next action</span></button>
     <button class="nav" data-view="today" aria-label="Today"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="lbl">Today</span><span class="count lbl" id="cToday"></span></button>
     <button class="nav" data-view="projects" aria-label="Projects"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbl">Projects</span><span class="count lbl" id="cProjects"></span></button>
+    <button class="nav" data-view="agents" id="navAgents" aria-label="Agents"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M20 9a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3"/></svg><span class="lbl">Agents</span><span class="count lbl" id="cAgents"></span></button>
     <button class="nav" data-view="workout" aria-label="Workout"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg><span class="lbl">Workout</span></button>
     <button class="nav" data-view="shopping" aria-label="Shopping"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h11l2-8H6.2"/></svg><span class="lbl">Shopping</span><span class="count lbl" id="cShop"></span></button>
     <button class="nav" data-view="week" aria-label="Coming up"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">Coming up</span></button>
     <button class="nav" data-view="goals" aria-label="Goals"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span class="lbl">Goals</span></button>
+    <button class="nav" data-view="jobs" aria-label="Job applications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg><span class="lbl">Job applications</span><span class="count lbl" id="cJobs"></span></button>
     <button class="nav" data-view="money" aria-label="Money"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14.5h2"/></svg><span class="lbl">Money</span></button>
     <div class="side-foot">
       <button class="nav" data-view="settings" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="lbl">Settings</span></button>
@@ -303,6 +306,8 @@
               <div class="row"><button class="btn primary small" id="confirmYes">Yes</button><button class="btn small hidden" id="confirmAlt"></button><button class="btn small" id="confirmNo">Cancel</button></div>
             </div>
           </section>
+
+          <section class="panel pad hidden" id="talkTop" aria-label="From your agents"></section>
 
           <section class="panel hidden" id="projPanel" aria-label="Today's project">
             <a class="proj-head" id="projHead" href="./">
@@ -371,6 +376,10 @@
       <section id="v-shopping" class="view-sec hidden"><h2 class="view">Shopping</h2><div class="panel" style="margin-top:18px"><div class="pad"><ul class="list" id="shopList"></ul></div></div><p class="dim">Check items off in the phone view while you shop.</p></section>
       <section id="v-week" class="view-sec hidden"><h2 class="view">Coming up</h2><div class="panel" style="margin-top:18px"><div class="pad"><ul class="list" id="weekList"></ul></div></div></section>
       <section id="v-goals" class="view-sec hidden"><h2 class="view">Goals</h2><div class="panel" style="margin-top:18px"><div class="pad" id="goalList"></div></div></section>
+      <section id="v-agents" class="view-sec hidden"><h2 class="view">Your agents</h2>
+        <div class="panel" style="margin-top:18px"><div class="pad" id="agentsBody"></div></div>
+        <div class="row" style="margin-top:16px" id="popRow"><button class="btn small" id="popBtn">Turn on pop-ups</button><span class="dim" id="popNote" style="flex:1 1 260px;font-size:14px"></span></div></section>
+      <section id="v-jobs" class="view-sec hidden"><h2 class="view">Job applications</h2><div class="panel" style="margin-top:18px"><div class="pad" id="jobsBody"></div></div></section>
       <section id="v-money" class="view-sec hidden" aria-label="Money"></section>
       <section id="v-settings" class="view-sec hidden"><h2 class="view">Settings</h2>
         <div class="panel" style="margin-top:18px"><div class="pad">
@@ -407,7 +416,9 @@
   </form>
 </dialog>
 
-<script src="../speech.js?v=20261220a"></script>
+<script src="../speech.js?v=20261220b"></script>
+<script src="../agents.js?v=20261220b"></script>
+<script src="../jobs.js?v=20261220b"></script>
 <script src="../reason.js?v=20261107a"></script>
 <script src="../money.js?v=20261124b"></script>
 <script>
@@ -496,26 +507,28 @@
     return flushing;
   }
   let busy = false; // waiting for the planner to catch up (only one wait at a time; saving never waits for it)
-  async function send(lines, doneText) {
+  async function send(lines, doneText, { aside = false } = {}) {
     if (!lines.length) return;
     setOutbox([...outbox(), ...lines]); // kept in this browser at once, before anything else can go wrong
     setButtons(false);
     const saved = await flush();
     setButtons(true);
     if (!saved) return; // still in the outbox: it goes out on the next try
-    // Say it right on the card: the planner runs on GitHub and takes 2 to 4 minutes
-    $('stepKicker').textContent = 'Saved ✓';
-    $('step').textContent = `Saved: ${doneText}.`;
-    $('stepWhy').textContent = 'The planner is working out your next action. That takes 2 to 4 minutes; this page changes by itself.';
-    $('stepActions').classList.add('hidden');
+    // Say it right on the card: the planner runs on GitHub, about a minute
+    if (!aside) {
+      $('stepKicker').textContent = 'Saved ✓';
+      $('step').textContent = `Saved: ${doneText}.`;
+      $('stepWhy').textContent = 'The planner is working out your next action. That takes about a minute; this page changes by itself.';
+      $('stepActions').classList.add('hidden');
+    }
     status(`Saved: ${doneText}.`);
     if (busy) return; // already waiting for the planner: that wait refreshes the page for this save too
     busy = true;
     try {
       const before = next?.made;
       let caughtUp = MOCK;
-      for (let i = 0; i < 40 && !caughtUp; i++) { // up to 10 minutes
-        await new Promise((r) => setTimeout(r, 15e3));
+      for (let i = 0; i < 60 && !caughtUp; i++) { // up to 10 minutes
+        await new Promise((r) => setTimeout(r, 10e3));
         try { caughtUp = parseNext(await getNext()).made !== before; } catch {}
       }
       await refresh();
@@ -579,6 +592,7 @@
     }
     $('thenLine').textContent = next.after?.length ? `Then: ${stepParts(next.after[0]).title}` : '';
     // the other views
+    drawTalk(); drawJobs(); popUps();
     drawToday(); drawAllProjects(); drawWorkout(); drawSimple('shopList', (next.groceries || []).filter((x) => !/^_/.test(x)), 'The shopping list is empty.'); drawSimple('weekList', next.week, 'Nothing dated.'); drawGoals();
     $('cToday').textContent = (next.plan || []).filter((x) => !/^project day/.test(x)).length || '';
     $('cProjects').textContent = next.projects.length || '';
@@ -1635,7 +1649,7 @@
 
   // --- Talk it through (reason.js): Claude organizes what the user says about a finished step ---
   let reasonOpen = false;
-  async function waitForPlanner() { // the planner runs on GitHub (2 to 4 minutes); refresh when it has caught up
+  async function waitForPlanner() { // the planner runs on GitHub (about a minute); refresh when it has caught up
     const before = next?.made;
     let caughtUp = false;
     for (let i = 0; i < 40 && !caughtUp; i++) { await new Promise((r) => setTimeout(r, 15e3)); try { caughtUp = parseNext(await getNext()).made !== before; } catch {} }
@@ -1650,7 +1664,7 @@
       setOutbox([...outbox(), ...lines]);
       if (!(await flush())) throw new Error('not saved yet; it is kept in this browser and will be sent when GitHub answers');
       for (const l of lines) { const m = l.match(/^done: ([^|]+)/); if (m) m[1].split(',').forEach((x) => isDoneLocally.add(x.trim())); }
-      status(`Saved: ${text}. The planner updates in 2 to 4 minutes.`);
+      status(`Saved: ${text}. The planner updates in about a minute.`);
       waitForPlanner();
     },
     mockThink: MOCK && globalThis.__MOCK_THINK ? (b) => globalThis.__MOCK_THINK(b) : null,
@@ -1768,10 +1782,48 @@
     go(); send([`done: ${s.id}`], `“${s.title}” checked off`);
   }
 
+  // ---------- your agents and your job applications (agents.js, jobs.js: the same parts as the phone view) ----------
+  const aside = (lines, text) => send(lines, text, { aside: true });
+  function drawTalk() {
+    if (!globalThis.PlannerAgents) return;
+    const ctx = { messages: next.messages, made: next.made, today, send: aside, redraw: drawTalk, open: () => show('agents') }, g = PlannerAgents.groups(next.messages, next.made);
+    PlannerAgents.drawTop($('talkTop'), ctx); PlannerAgents.draw($('agentsBody'), ctx);
+    $('cAgents').textContent = g.ask.length + g.news.length || ''; $('navAgents').classList.toggle('wait', !!g.ask.length);
+    $('navAgents').setAttribute('aria-label', g.ask.length ? `Agents: ${g.ask.length} waiting for you` : 'Agents');
+  }
+  function drawJobs(query) {
+    if (!globalThis.PlannerJobs) return;
+    PlannerJobs.draw($('jobsBody'), { jobs: next.jobs, made: next.made, today, send: aside, redraw: () => drawJobs(), query });
+    $('cJobs').textContent = next.jobs?.list?.length || '';
+  }
+  // Pop-ups on this laptop, while this page is open (another tab in front is fine). Off until you turn them on.
+  const popState = () => (!('Notification' in globalThis) ? 'none' : Notification.permission === 'denied' ? 'blocked' : store.get('deskPop') === 'on' && Notification.permission === 'granted' ? 'on' : 'off');
+  function pop(p) { const n = new Notification(p.title, { body: p.body, tag: p.tag, icon: document.querySelector('link[rel="icon"]')?.href }); n.onclick = () => { globalThis.focus(); show(p.view); n.close(); }; }
+  function popUps() {
+    if (!next || !globalThis.PlannerAgents || popState() !== 'on') return;
+    let seen = {}; try { seen = JSON.parse(store.get('deskPopSeen', '{}')) || {}; } catch {}
+    const t = ny(), list = PlannerAgents.popups({ messages: next.messages, events: next.day?.events, today: today(), minutes: t.getHours() * 60 + t.getMinutes() }, seen);
+    store.set('deskPopSeen', JSON.stringify(seen));
+    for (const p of list) pop(p);
+  }
+  function drawPop() {
+    const s = popState();
+    $('popRow').classList.toggle('hidden', s === 'none'); $('popBtn').classList.toggle('hidden', s === 'blocked'); $('popBtn').textContent = s === 'on' ? 'Turn off pop-ups' : 'Turn on pop-ups';
+    $('popNote').textContent = s === 'blocked' ? 'Pop-ups are blocked for this page. Click the icon left of the address, allow notifications, then reload.' : `${s === 'on' ? 'On. ' : ''}A pop-up on this laptop when an agent asks you something, and 10 minutes before anything with a time. This page has to be open; it can be behind other windows.`;
+  }
+  $('popBtn').onclick = async () => {
+    if (popState() === 'on') store.set('deskPop', 'off');
+    else if (await Notification.requestPermission() === 'granted') { store.set('deskPop', 'on'); pop({ title: 'Pop-ups are on', body: 'This is what they look like.', tag: 'test', view: 'agents' }); popUps(); }
+    drawPop();
+  };
+  drawPop(); setInterval(popUps, 60e3);
+
   // ---------- typing to the planner (the same reading as the phone's typed box) ----------
   function tell() {
     const v = $('tell').value.trim(); if (!v || !next) return;
-    const r = toCommands(v, today(), { tasks: next.tasks || [], step: next.step || '', vocab: null });
+    const r = toCommands(v, today(), { tasks: next.tasks || [], step: next.step || '', vocab: null, questions: (next.messages || []).filter((m) => m.kind === 'question'), jobs: (next.jobs?.list || []).map((j) => j.company) });
+    if (r.action === 'messages') { $('tell').value = ''; show('agents'); return; }
+    if (r.action === 'jobs') { $('tell').value = ''; drawJobs(r.query || ''); show('jobs'); status(PlannerSpeech.jobsAnswer(next.jobs, r.query)); return; }
     if (!r.commands.length) { status('That reads as a question, not a report. Try the phone view for questions.'); return; }
     tellLines = r.commands;
     $('tellTitle').textContent = r.uncertain ? "I'm not sure what that is. Save it as a note?" : "I'll record:";
@@ -1837,7 +1889,7 @@
     } catch (e) { status(e.message, true); }
   }
   globalThis.__deskRefresh = refresh; // for testing with ?mock
-  show(['home', 'today', 'projects', 'allbrain', 'workout', 'shopping', 'week', 'goals', 'money'].includes(curView) || (curView === 'project' && curProject) ? curView : 'home');
+  show(['home', 'today', 'projects', 'allbrain', 'workout', 'shopping', 'week', 'goals', 'agents', 'jobs', 'money'].includes(curView) || (curView === 'project' && curProject) ? curView : 'home');
   refresh();
   // anything still waiting in this browser's outbox (a save that failed, or a page closed mid-save) goes out now
   if (outbox().length) setTimeout(() => flush(), 1500);

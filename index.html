@@ -226,6 +226,7 @@ try {
   #plan .why { display:block; margin-top:2px; font:400 12px/1.35 var(--mono); color:var(--dim); }
   .smoothie-line { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; font-size:14px; }
   .smoothie-line button { flex:0 0 auto; padding:9px 12px; }
+  #talkText { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
   .anchor-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; font-size:14px; }
   .anchor-head button { flex:0 0 auto; padding:9px 12px; }
   .workout h3 { margin:14px 0 6px; font-size:15px; letter-spacing:.02em; color:var(--p); }
@@ -283,7 +284,7 @@ try {
   #attentionCard { border-color:rgba(255,179,71,.6); } #attentionCard h2 { color:var(--bad); }
   #status { text-align:center; min-height:18px; margin:6px 0 0; }
   .warn { color:var(--a); } .bad { color:var(--bad); }
-  .hidden { display:none; }
+  .hidden { display:none !important; }
   /* the journal link (journal-link.js): only drawn when switched on and the journal answers */
   #journalStrip { padding:12px 16px 11px; }
   #journalStrip h2 { margin-bottom:6px; }
@@ -673,6 +674,7 @@ try {
       <button id="oneByOne" class="hidden">One by one</button>
       <button id="skipBtn">Skip</button>
     </div>
+    <div class="smoothie-line hidden" id="talkLine"><span id="talkText"></span><button id="talkShow" class="mu-small">Answer</button></div>
     <div class="meta musts hidden" id="mustsLine"></div>
     <button class="coming hidden notes-line" id="notesBtn"></button>
     <div class="notes-panel hidden" id="notesPanel"></div>
@@ -713,11 +715,13 @@ try {
   </section>
 
   <section class="card hidden" id="attentionCard"><h2>Alert</h2><ul id="attention"></ul></section>
+  <details class="card hidden" id="agentsBox"><summary>Your agents</summary><div id="agents"></div></details>
   <details class="card" id="afterBox"><summary>After this one</summary><ol id="after"></ol></details>
   <details class="card hidden" id="workoutBox"><summary>Today's workout</summary><div id="workout" class="workout"></div></details>
   <div id="toast" class="hidden" role="status"><span id="toastText"></span><button id="toastUndo">Undo</button></div>
   <details class="card hidden" id="goalsBox"><summary>Goals</summary><div id="goals" class="notes-panel"></div></details>
   <details class="card hidden" id="projectsBox"><summary>Projects</summary><div id="projects" class="notes-panel"></div></details>
+  <details class="card hidden" id="jobsBox"><summary>Job applications</summary><div id="jobs"></div></details>
   <details class="card hidden" id="libraryBox"><summary>Library</summary><div id="library" class="notes-panel"></div></details>
   <details class="card hidden" id="planBox"><summary>Today's plan</summary><ul id="plan"></ul></details>
   <details class="card hidden" id="anchorsBox"><summary id="anchorsSum">Morning routine &amp; daily anchors</summary>
@@ -872,7 +876,9 @@ try {
  </div>
 </section>
 
-<script src="speech.js?v=20261220a"></script>
+<script src="speech.js?v=20261220b"></script>
+<script src="agents.js?v=20261220b"></script>
+<script src="jobs.js?v=20261220b"></script>
 <script src="journal-link.js?v=20261102a"></script>
 <script>
 (() => {
@@ -1214,6 +1220,7 @@ try {
       const m = shown.match(/^((?:Saved\. )?.*?[.!?])(\s+[A-Z][\s\S]*)?$/);
       shown = (m ? m[1] : shown) + ' Then: ' + next.then.charAt(0).toLowerCase() + next.then.slice(1) + '.' + (m && m[2] ? m[2] : '');
     }
+    if (window.PlannerAgents) shown = shown.replace(/ (?:A question|\d+ questions) from [^.]+ (?:is|are) waiting for you\./, ''); // the question itself is right below
     $('say').textContent = shown;
     smoothieClock();
     drawWorkout();
@@ -1228,6 +1235,8 @@ try {
     drawLibrary();
     drawGoals();
     drawProjects();
+    drawAgents();
+    drawJobs();
     drawDay();
     const stale = next.validUntil && new Date(next.validUntil.replace(' ', 'T')) < new Date(nyNow());
     const fu = next.pressure.freeUntil, lvl = next.pressure.level;
@@ -1255,7 +1264,8 @@ try {
     drawGroceries();
     $('groceryBox').classList.toggle('hidden', !(next.groceries || []).length);
     $('lateBox').classList.toggle('hidden', !(next.late || []).length);
-    if ($('drawer').classList.contains('hidden')) $('menu').textContent = next.attention.length ? 'More (' + next.attention.length + ')' : 'More';
+    const waits = next.attention.length + (window.PlannerAgents ? PlannerAgents.groups(next.messages, next.made).ask.length : 0);
+    if ($('drawer').classList.contains('hidden')) $('menu').textContent = waits ? 'More (' + waits + ')' : 'More';
     window.PlannerJournal?.drawn(next); // the optional journal link (journal-link.js); does nothing unless switched on
   }
   // ---------- check off anything on the lists, at once (user, 2026-10-19: "I want instant clarity on what's next") ----------
@@ -1298,7 +1308,7 @@ try {
     next = mask(next);
     render();
     if (wasCurrent && $('autospeak').checked) speak(next.say);
-    $('toastText').textContent = `✓ ${name}`;
+    $('toastText').textContent = `✓ ${name}`; $('toastUndo').classList.remove('hidden');
     $('toast').classList.remove('hidden');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 6000);
     $('toastUndo').onclick = () => {
@@ -1385,6 +1395,28 @@ try {
       d.appendChild(ul); box.appendChild(d);
     }
   }
+  // ---------- your agents and your job applications (agents.js, jobs.js: the same parts as the laptop view) ----------
+  const openBox = (id) => { drawer(true); $(id).open = true; setTimeout(() => $(id).scrollIntoView?.({ behavior: 'smooth' }), 80); };
+  function sendAside(lines, text) { // a message or an application: it doesn't change the step on screen
+    $('toastText').textContent = `✓ ${text}`; $('toastUndo').classList.add('hidden'); $('toast').classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 6000);
+    pendingLines = lines; lastHandled = { closesCurrent: false };
+    send().finally(() => { lastHandled = null; });
+  }
+  function drawAgents() {
+    if (!window.PlannerAgents) return;
+    const l = PlannerAgents.topLine(next.messages, next.made);
+    $('talkLine').classList.toggle('hidden', !l);
+    if (l) { $('talkText').textContent = l.text; $('talkShow').textContent = l.button; }
+    $('agentsBox').classList.remove('hidden');
+    PlannerAgents.draw($('agents'), { messages: next.messages, made: next.made, today, send: sendAside, redraw: drawAgents });
+  }
+  function drawJobs(query) {
+    if (!window.PlannerJobs) return;
+    $('jobsBox').classList.remove('hidden');
+    PlannerJobs.draw($('jobs'), { jobs: next.jobs, made: next.made, today, send: sendAside, redraw: () => drawJobs(), query });
+  }
+  $('talkShow').onclick = () => openBox('agentsBox');
   // ---------- the library: topics kept on hand; a topic's page is read from the planner when opened ----------
   async function getFile(path) {
     if (MOCK) return '# Example topic\n\n## Good to know\n\n- An example line.\n';
@@ -1507,10 +1539,10 @@ try {
   // ---------- handling what was said ----------
   function handle(text, spoken = false) {
     // spoken words are checked against the words that matter right now; typed words are taken as written
-    const r = toCommands(text, today(), { tasks: next?.tasks || [], step: next?.step || '', vocab: spoken ? PlannerSpeech.vocabFrom(next) : null });
+    const r = toCommands(text, today(), { tasks: next?.tasks || [], step: next?.step || '', vocab: spoken ? PlannerSpeech.vocabFrom(next) : null, questions: (next?.messages || []).filter((m) => m.kind === 'question'), jobs: (next?.jobs?.list || []).map((j) => j.company) });
     lastHandled = r;
     if (r.bare && smoothieAsk()) { askStep('done'); if ($('autospeak').checked) speak('Did you finish it, or put it in the fridge?'); return; }
-    if (!r.commands.length) return act(r.action, r.minutes);
+    if (!r.commands.length) return act(r.action, r.minutes, r.query);
     pendingLines = r.commands;
     $('heard').textContent = r.changes && r.changes.length ? `“${text}” → understood as “${r.text}”` : `“${text}”`;
     $('pendingTitle').textContent = r.uncertain ? "I'm not sure what that is. Save it as a note?" : 'I\'ll record';
@@ -1544,7 +1576,9 @@ try {
     } catch (e) { setState('idle'); status('Recheck failed: ' + e.message, 'bad'); }
   }
   $('recheck').onclick = recheck;
-  function act(action, minutes) {
+  function act(action, minutes, query) {
+    if (action === 'messages') { openBox('agentsBox'); speak(window.PlannerAgents ? PlannerAgents.said(next?.messages, next?.made) : 'Open the agents list.'); return; }
+    if (action === 'jobs') { openBox('jobsBox'); drawJobs(query || ''); speak(PlannerSpeech.jobsAnswer(next?.jobs, query)); return; }
     if (action === 'recheck') return recheck();
     if (action === 'groceries') { drawer(true); $('groceryBox').open = true; const g = (next?.groceries || []).filter((x) => !/^_/.test(x)); speak(g.length ? 'On the grocery list: ' + g.map((x) => x.replace(/ \(.*\)$/, '')).join('. ') + '.' : 'The grocery list is empty.'); return; }
     if (action === 'free') { const a = PlannerSpeech.freeAnswer(next.pressure, MOCK ? '2026-10-01 15:00' : localNow(), minutes ?? null); status(a); speak(a); return; }

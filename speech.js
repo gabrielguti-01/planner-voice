@@ -137,6 +137,7 @@
     [/\b(scoop(?:ed)?|change(?:d)?|clean(?:ed)?|empt(?:y|ied)) (?:the )?(?:letter|liter|litre)(?: box)?\b/gi, '$1 the litter'], [/\bletter box\b/gi, 'litter box'],
     [/\b(?:cal|calk|calcs|calculus|count) ?(?:three|3|iii)\b/gi, 'calc 3'], [/\b(?:chem|kem|chemistry) (?:two|2|ii)\b/gi, 'chem 2'],
     [/\bsmooth(?:y|ie|ies| he| e)\b/gi, 'smoothie'], [/\blandry\b/gi, 'laundry'], [/\b(?:drier|dryer's|dyer)\b/gi, 'dryer'], [/\bwashing machine\b/gi, 'washer'],
+    [/\b(?:claude|claud|cloud|clawed|clod)(?:'s)? (?:do it|do at|due it|duette?|duo it|dew it|dewitt)\b/gi, 'Claude Duet'], [/\bduette\b/gi, 'Duet'], [/\banti[ -]gravity\b/gi, 'Antigravity'],
     [/\bdeodorants?\b|\bdeodor ant\b/gi, 'deodorant'], [/\bvitamin d3?\b|\bvitamin dee\b/gi, 'vitamin D'], [/\bgallon (?:of )?water\b/gi, 'water bottle'],
   ];
   const fix = (t) => FIXES.reduce((x, [re, to]) => x.replace(re, to), t);
@@ -198,7 +199,8 @@
     eat ate eaten fed feed drink drank one two three four five six seven eight nine ten first second next last more less
     ok okay yes yeah yep no nope please thanks thank finished start started stop stopped skip later back good bad big small
     little time minute minutes hour hours day night morning evening afternoon week still already ready late early swept brushed
-    cleaned washed showered scooped watered paid sent bought turned handed set let run ran keep kept left right well much many`.split(/\s+/));
+    cleaned washed showered scooped watered paid sent bought turned handed set let run ran keep kept left right well much many
+    claude duet dot codex gemini antigravity`.split(/\s+/));
   // Sound key: letters that are easy to confuse by ear (b/p, d/t, g/k, v/f, s/z, c/k) count as the same; vowels after the first letter drop.
   function soundKey(w) {
     let s = String(w).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -222,7 +224,7 @@
   function vocabFrom(next) {
     if (!next) return STATIC_VOCAB.map((t) => ({ t, w: 1 }));
     const L = (arr, w) => (arr || []).map((t) => ({ t: String(t).replace(/^(?:now|later|~?\d{1,2}:\d{2}|at \d{1,2}:\d{2}): /, ''), w }));
-    return [...L([next.step], 3), ...L(next.after, 2), ...L(next.today, 1.5), ...L(next.plan, 1.5), ...L(next.week, 1), ...L(next.groceries, 1), ...L(STATIC_VOCAB, 1)];
+    return [...L([next.step], 3), ...L(next.after, 2), ...L(next.today, 1.5), ...L(next.plan, 1.5), ...L(next.week, 1), ...L(next.groceries, 1), ...L((next.jobs?.list || []).map((j) => j.company), 1), ...L(STATIC_VOCAB, 1)];
   }
   // Single words (4+ letters, not everyday English) and 2-3 word phrases that start and end with a real content word.
   function termsOf(vocab) {
@@ -287,6 +289,97 @@
     return best ? best.alt : alts[0];
   }
 
+  // ---- his agents and his job applications, said out loud (user, 2026-12-20) ----
+  const AGENT = "(claude duet|duet|dot|chat ?gpt(?:'s dot)?|codex|gemini|antigravity|claude code|claude)";
+  const NAMES = { 'claude duet': 'Claude Duet', duet: 'Claude Duet', dot: 'Dot', codex: 'Codex', gemini: 'Gemini', antigravity: 'Gemini', 'claude code': 'Claude Code', claude: 'Claude Code' };
+  const agentOf = (w) => NAMES[w.toLowerCase()] || 'Dot'; // "ChatGPT" is Dot too
+  const bar = (t) => t.replace(/\s*\|\s*/g, ' / ').trim();
+  function agentTalk(s, ctx) {
+    let m;
+    if ((m = s.match(new RegExp(`^(?:please )?(?:answer|reply to) ${AGENT}(?:'s question)?\\b[:,]? (?:that |with )?(.+)$`, 'i')))) return { command: `answer: ${agentOf(m[1])} | ${bar(m[2])}` };
+    if ((m = s.match(/^(?:please )?answer (?:question |message )?(m\d+)[:,]? (?:with )?(.+)$/i))) return { command: `answer: ${m[1].toUpperCase()} | ${bar(m[2])}` };
+    if ((m = s.match(new RegExp(`^(?:please )?(?:(tell|message|text)|(ask)|let) ${AGENT}\\b(?: know)?[:,]? (?:to |that |about )?(.+)$`, 'i')))) {
+      const to = agentOf(m[3]), text = bar(m[4]);
+      // "tell Duet yes, use the simple one" while Duet waits for an answer is the answer
+      if (!m[2] && /^(?:yes|yeah|yep|no|nope|ok(?:ay)?|sure|go ahead|approved?|do it|don'?t|not yet)\b/i.test(text) && (ctx.questions || []).filter((q) => q.who === to).length === 1) return { command: `answer: ${to} | ${text}` };
+      return { command: `to: ${to} | ${text.charAt(0).toUpperCase() + text.slice(1)}` };
+    }
+    if (new RegExp(`^what (?:does|did|do|is|has) ${AGENT} (?:want|need|say|said|ask|asked|do|done|doing|finish|finished|working on)\\b`, 'i').test(s)
+      || /^(?:do i have |are there |have i got |check |show |read |open |got )?(?:me )?(?:my |the |any )?(?:new )?(?:messages|questions)(?: (?:from my agents|for me))?$/i.test(s)) return { action: 'messages' };
+    return null;
+  }
+  /** A day that has already been, anywhere in the sentence → { rest, date } ("yesterday", "last Monday", "December 12", "3 days ago"). */
+  function pullPast(s, today) {
+    const back = (n) => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+    const cut = (re, date) => ({ rest: s.replace(re, ' ').replace(/\s+/g, ' ').replace(/[ ,]+$/, '').trim(), date });
+    let m, re;
+    if ((re = /\b(?:yesterday|last night)\b/i).test(s)) return cut(re, back(1));
+    if ((m = s.match(re = /\b(\d+|an?|one|two|three|four|five|six) (day|week)s? ago\b/i))) return cut(re, back((/^an?$/i.test(m[1]) ? 1 : num(m[1])) * (/week/i.test(m[2]) ? 7 : 1)));
+    if ((m = s.match(re = /\b(?:on |last |this past |this )*(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i))) {
+      const want = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].indexOf(m[1].toLowerCase());
+      for (let i = 1; i <= 7; i++) if (new Date(`${back(i)}T12:00:00Z`).getUTCDay() === want) return cut(re, back(i));
+    }
+    const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    if ((m = s.match(re = /\b(?:on )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?\b/i)) || (m = s.match(re = /\b(?:on )?(\d{1,2})\/(\d{1,2})\b/))) {
+      const mo = /^\d/.test(m[1]) ? +m[1] : MON.indexOf(m[1].toLowerCase()) + 1, day = (y) => `${y}-${pad(mo)}-${pad(+m[2])}`;
+      if (mo >= 1 && mo <= 12 && +m[2] >= 1 && +m[2] <= 31) return cut(re, day(+today.slice(0, 4)) <= today ? day(+today.slice(0, 4)) : day(+today.slice(0, 4) - 1));
+    }
+    if ((re = /\b(?:earlier )?(?:today|tonight|just now|this (?:morning|afternoon|evening))\b/i).test(s)) return cut(re, today);
+    return { rest: s, date: null };
+  }
+  const coKey = (c) => String(c || '').toLowerCase().replace(/&/g, ' and ').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w && !['the', 'inc', 'llc', 'co', 'corp', 'company'].includes(w)).join(' ');
+  const nameCase = (t) => (/[A-Z]/.test(t) ? t : t.replace(/\b(?!(?:of|and|the|at)\b)[a-z]/g, (c) => c.toUpperCase()));
+  // applying to these isn't a job application, unless a job is named with it
+  const NOT_A_JOB = /\b(?:scholarships?|grants?|financial aid|fafsa|college|university|school|programs?|credit cards?|loans?|apartments?|lease)\b/i;
+  const AND_NAMES = /\b(?:barnes and noble|bath and body works|ben and jerry'?s|crate and barrel|johnson and johnson|dave and buster'?s|h and r block|a and w|h and m|p f chang'?s)\b/gi;
+  function jobTalk(s, ctx, today) {
+    let m;
+    const known = (w) => { const k = coKey(w); return k ? (ctx.jobs || []).find((c) => coKey(c) === k) || (ctx.jobs || []).find((c) => coKey(c).startsWith(k + ' ') || k.startsWith(coKey(c) + ' ')) || null : null; };
+    // the company he names first in what's left of the sentence, then the rest: "Publix on Tuesday at 3"
+    const head = (t) => { const w = t.split(' '); for (let i = Math.min(w.length, 6); i > 0; i--) { const n = w.slice(0, i).join(' ').replace(/[,:]$/, ''), c = (ctx.jobs || []).find((x) => coKey(x) === coKey(n)) || (i === 1 ? known(n) : null); if (c) return { company: c, rest: w.slice(i).join(' ').replace(/^(?:and|that|to say|saying|because)\s+/i, '') }; } return null; };
+    if ((m = s.match(/^(?:have|did) i (?:already |ever )?appl(?:ied|y) (?:to|at|with|for) (.+?)(?: (?:before|already|yet|in the past))?$/i))) return { action: 'jobs', query: m[1] };
+    if (/^(?:show (?:me )?|open |list |what are )?(?:my |the )?(?:job )?applications$|^where (?:have i|did i) appl(?:y|ied)(?: to| at)?$/i.test(s)) return { action: 'jobs' };
+    let sent = '';
+    if ((m = s.match(/^i (?:just |already |also )?(?:sent|emailed|dropped off|turned in|handed in|gave) (?:in )?(?:my |a )?(resume|résumé)( and (?:a |my )?cover letter)? (?:to|at|with) (.+)$/i))) { sent = `résumé${m[2] ? ' and cover letter' : ''}`; m = [m[0], 'to', m[3]]; }
+    else m = s.match(/^(?:i(?:'ve| have| had)? )?(?:just |already |also |have )*(?:applied|(?:sent|submitted|put|turned) (?:in )?(?:an? |my |the )?(?:job )?application) (to|at|with|for) (.+)$/i);
+    if (m) {
+      const p = pullPast(m[2], today);
+      let rest = p.rest, via = '', job = '', v;
+      const VIA = /\b(?:on|through|via|using|by|from|over) (indeed|linked ?in|handshake|workstream|zip ?recruiter|glassdoor|snag ?a ?job|craigslist|facebook|google|e-?mail|text|phone|(?:their|the)(?: company)?(?: own)? (?:web ?site|site|app|page))\b|\b(in person|online|at the store)\b/i;
+      if ((v = rest.match(VIA))) { via = (v[1] || v[2]).replace(/^the(?=(?: company)? (?:web|site|app|page))/i, 'their').replace(/web site/i, 'website').replace(/^(indeed|handshake|workstream|glassdoor|craigslist|facebook|google)$/i, (x) => x[0].toUpperCase() + x.slice(1).toLowerCase()).replace(/^linked ?in$/i, 'LinkedIn'); rest = rest.replace(VIA, ' ').replace(/\s+/g, ' ').replace(/[ ,]+$/, '').trim(); }
+      let co = rest, j;
+      if ((j = rest.match(/^be (?:an? |the )?(.+?) (?:at|with|for) (.+)$/i)) || (/^for$/i.test(m[1]) && (j = rest.match(/^(?:an? |the )?(.+?) (?:at|with) (.+)$/i)))) { job = j[1]; co = j[2]; }
+      else if ((j = rest.match(/^(.+?),? (?:for|as) (?:an? |the )?(.+)$/i))) { co = j[1]; job = j[2]; }
+      job = job.replace(/ (?:job|position|role|opening)s?$/i, '').trim();
+      co = co.replace(/^(?:the )(?=\S)/i, '').replace(/[ ,]+$/, '').trim();
+      if (!co || (!job && (/^for$/i.test(m[1]) || NOT_A_JOB.test(co)))) return null; // "I applied for financial aid": not a job
+      // "Chipotle, Target and Barnes and Noble" is three: a name with "and" in it stays whole
+      const whole = [], list = job ? [co] : co.replace(AND_NAMES, (x) => `<${whole.push(x) - 1}>`).split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).filter(Boolean).map((x) => x.replace(/<(\d+)>/g, (_, i) => whole[+i]));
+      const more = [job && `job ${job[0].toUpperCase()}${job.slice(1)}`, via && `via ${via}`, sent && `sent ${sent}`, p.date && p.date !== today && `on ${p.date}`].filter(Boolean).map((x) => ` | ${x}`).join('');
+      return { commands: list.map((c) => `applied: ${bar(known(c) && coKey(known(c)) === coKey(c) ? known(c) : nameCase(c))}${more}`) };
+    }
+    // what came back, only from a place he applied to ("Mom said no" isn't a job)
+    if (!(ctx.jobs || []).length) return null;
+    if ((m = s.match(/^(.+?) (?:said no|(?:turned|let) me down|rejected me|passed on me|went with (?:someone|somebody) else|(?:didn'?t|did not) (?:pick|choose|hire|want) me|(?:isn'?t|is not|aren'?t) hiring(?: anymore)?|filled the (?:position|job))$/i)) && known(m[1])) return { commands: [`job: ${known(m[1])} | status no`] };
+    if ((m = s.match(/^i (?:withdrew|pulled|took back) my application (?:from|to|at|with) (.+)$/i)) && known(m[1])) return { commands: [`job: ${known(m[1])} | status withdrew`] };
+    if ((m = s.match(/^i (?:just |already )?(?:got|have|had|landed|scored) (?:an? |the |my )?(interview|phone screen|phone interview|job offer|offer|job) (?:with|at|from) (.+)$/i))) {
+      const h = head(m[2]), what = m[1].toLowerCase();
+      if (h) return { commands: [`job: ${h.company} | heard ${what === 'job' ? 'got the job' : what === 'offer' || what === 'job offer' ? 'job offer' : what === 'phone screen' ? 'phone interview' : what}${h.rest ? ` ${bar(h.rest)}` : ''}`], event: /interview|screen/.test(what) };
+    }
+    if ((m = s.match(/^(?:i )?(?:just |finally )?(?:heard back|got a (?:reply|response|call|text|call back)|got an (?:email|answer)) from (.+)$/i))) { const h = head(m[1]); if (h) return { commands: [`job: ${h.company} | heard ${bar(h.rest) || 'they replied'}`] }; }
+    if ((m = s.match(/^(.+?) (?:just )?(called|emailed|texted|messaged|hired|offered|wants|asked) (.+)$/i)) && known(m[1])) return { commands: [`job: ${known(m[1])} | heard they ${m[2].toLowerCase().replace(/^wants$/, 'want')} ${bar(m[3])}`] };
+    return null;
+  }
+  /** "Have I applied to Publix?" → what the record says, in one or two sentences. */
+  function jobsAnswer(jobs, name) {
+    const list = (jobs && jobs.list) || [], day = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' }) : 'a day that isn\'t noted');
+    if (!name) return list.length ? `${jobs.summary.replace(/ · /g, ', ')}.` : 'No applications are saved yet.';
+    const k = coKey(name), hits = list.filter((j) => { const c = coKey(j.company); return c === k || c.startsWith(k + ' ') || k.startsWith(c + ' '); });
+    if (!hits.length) return `No, there's no application to ${nameCase(name)} on your list.`;
+    const how = { waiting: 'No answer yet.', 'no answer': 'They never answered.', no: 'They said no.', replied: 'They replied.', interview: 'You got an interview.', offer: 'They made you an offer.', hired: 'You got the job.', withdrew: 'You withdrew it.' };
+    return `Yes. ${hits.map((j) => `${j.company}${j.job ? `, ${j.job}` : ''}, on ${day(j.applied)}${j.via ? ` (${j.via})` : ''}. ${how[j.status] || ''}`.trim()).join(' ')}`;
+  }
+
   const DONE_VERBS = 'turned in|handed in|did|finished|completed|took|fed|brushed|scooped|ate|had|washed|cleaned|called|sent|paid|swept|showered|shaved|mopped|vacuumed|emailed|bought|submitted|uploaded|studied|watered|made|drank|filled|organized|folded|checked|refilled|clipped|put on|picked up|dropped off|talked to';
 
   /**
@@ -298,7 +391,9 @@
     const out = { commands: [], action: null, uncertain: false };
     let text = fix(said.trim().replace(/\s+/g, ' ').replace(/[.!]+$/, ''))
       .replace(/\b(?:um+|uh+|erm|hmm+|uh-huh)\b,?\s*/gi, '').replace(/\b(\w+)( \1\b)+/gi, '$1').trim(); // fillers and stutters ("I I fed")
-    if (ctx.vocab) { const inf = infer(text, ctx.vocab); text = inf.text; out.changes = inf.changes; }
+    // a message to an agent, or a company's name, is kept as he said it
+    const asSaid = new RegExp(`^(?:please )?(?:tell|message|text|ask|let|answer|reply to) ${AGENT}\\b`, 'i').test(text) || /\b(?:applied|apply|applications?|resume|résumé)\b/i.test(text);
+    if (ctx.vocab && !asSaid) { const inf = infer(text, ctx.vocab); text = inf.text; out.changes = inf.changes; }
     out.text = text;
     if (!text) return out;
     // "done, what's next" / "fed him what's next": the question at the end is its own request
@@ -313,6 +408,15 @@
       if (!s) continue;
       const low = s.toLowerCase();
       let m;
+
+      // a message to an agent or an answer to one, and the job applications (user, 2026-12-20)
+      const talk = agentTalk(s, ctx) || jobTalk(s, ctx, today);
+      if (talk) {
+        if (talk.action) { out.action = out.action || talk.action; if (talk.query) out.query = talk.query; }
+        out.commands.push(...(talk.commands || (talk.command ? [talk.command] : [])));
+        if (talk.event) { const ev = eventOf(s, today); if (ev) out.commands.push(ev); } // an interview with a day and a time is an event too
+        continue;
+      }
 
       // time outside is the Vitamin D (the user gets it from the sun)
       if (/^i (?:went|was|been|sat|walked|stepped|spent (?:some )?time|hung out) (?:outside|outdoors|out in the sun|in the sun)\b|^i (?:got|soaked up|caught|had) (?:some )?(?:sun|sunlight|sunshine)\b/i.test(s) && !/\b(?:trash|garbage|recycling)\b/i.test(s)) { out.commands.push('done: got some sun'); continue; }
@@ -440,6 +544,9 @@
       if ((m = s.match(/^(?:i'?m |i am )?done(?: with)?\s+(?:the\s+|my\s+)?(.+)$/i))) { out.commands.push(`done: ${m[1]}`); continue; }
       if ((m = s.match(/^(.+?)\s+(?:is|are|was|were|got|have been|has been|are all|is all) (?:all )?(?:done|finished|washed|cleaned|taken care of)$/i))) { out.commands.push(`done: ${m[1].replace(/^the\s+/i, '')}`); continue; }
 
+      // what follows a message to an agent, and is nothing else, belongs to the message
+      const last = out.commands.length - 1;
+      if (/^(?:to|answer): /.test(out.commands[last] || '')) { out.commands[last] += `. ${bar(s.charAt(0).toUpperCase() + s.slice(1))}`; continue; }
       out.commands.push(`note: ${s}`);
       out.uncertain = true;
     }
@@ -464,6 +571,7 @@
     // the morning routine and the daily anchors (user, 2026-10-27); "Daily anchors" was the section's earlier name
     const aSec = () => section('Routine and anchors') || section('Daily anchors');
     const bullets = (name) => section(name).split('\n').filter((l) => l.startsWith('- ')).map((l) => clean(l.slice(2)));
+    const rows = (name) => section(name).split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).split(' | ').map((x) => (x.trim() === '-' ? '' : x.trim())));
     return {
       plan: section("Today's plan").split('**Not today:**')[0].split('\n').filter((l) => l.startsWith('- ')).map((l) => clean(l.slice(2))),
       // under each step of Today's plan: why it sits above the one below it
@@ -499,6 +607,14 @@
         const f = (k) => ((b.match(new RegExp(`^${k}::\\s*(.*)$`, 'm')) || [])[1] || '').trim();
         return { name: b.match(/^### (.*)$/m)[1].trim(), group: f('group'), percent: f('percent') === '-' || f('percent') === '' ? null : +f('percent'), detail: f('detail') };
       }),
+      // the agents' messages and the job applications (user, 2026-12-20): " | " between the parts, "-" for nothing
+      messages: rows('Messages').map((c) => ({ kind: c[0], id: c[1], who: c[2], at: c[3], about: c[4], what: c[5], link: /^https:\/\/\S+$/.test(c[6]) ? c[6] : '', answer: c[7], text: c.slice(8).join(' | ') })),
+      jobs: {
+        summary: ((section('Jobs').match(/^summary::\s*(.*)$/m) || [])[1] || '').trim(),
+        kinds: ((section('Jobs').match(/^kinds::\s*(.*)$/m) || [])[1] || '').split('; ').map((x) => x.trim()).filter(Boolean),
+        list: rows('Jobs').map((c) => ({ id: c[0], company: c[1], job: c[2], applied: c[3], via: c[4], status: c[5], kind: c[6], sent: c[7], where: c[8], how: c[9],
+          log: (c.slice(10).join(' | ')).split(' // ').map((x) => x.match(/^(\d{4}-\d{2}-\d{2}): (.*)$/)).filter(Boolean).map((x) => ({ date: x[1], text: x[2] })) })),
+      },
       library: section('Library').split('\n').filter((l) => l.startsWith('- ')).map((l) => { const [id, title, n] = l.slice(2).split(' | ').map((x) => (x || '').trim()); return { id, title: title || id, sections: +n || 0 }; }),
       notes: section('Notes').split(/\n(?=### )/).filter((b) => /^### /.test(b)).map((b) => {
         const f = (k) => ((b.match(new RegExp(`^${k}::\\s*(.*)$`, 'm')) || [])[1] || '').trim();
@@ -546,7 +662,7 @@
     return `Yes, go. You'd be done by ${clock(end)}, and you're free until ${free == null ? 'whenever' : clock(free)}. Pressure is ${p.level}.`;
   }
 
-  const api = { toCommands, parseNext, pullDate, pullMinutes, freeAnswer, infer, vocabFrom, bestGuess, soundKey, isBareDone, isBareSkip };
+  const api = { toCommands, parseNext, pullDate, pullPast, pullMinutes, freeAnswer, jobsAnswer, companyKey: coKey, infer, vocabFrom, bestGuess, soundKey, isBareDone, isBareSkip };
   globalThis.PlannerSpeech = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

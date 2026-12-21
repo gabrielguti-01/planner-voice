@@ -367,6 +367,19 @@
         const w = (m[1] || '').toLowerCase(), r = /^not/.test(w) ? 'unprepared' : /partly|kind of|somewhat|mostly|half/.test(w) ? 'partly' : 'prepared';
         out.commands.push(`set: ${m[2]} | ready ${r}`); continue;
       }
+      // the daily anchors (user, 2026-12-20): "clear my daily anchors", "add stretch to my morning anchors", "take dinner off my anchors"
+      if ((m = s.match(/^(?:please )?(?:clear|reset|wipe|delete|remove|get rid of) (?:all )?(?:of )?(?:my |the )?(?:(daily|morning|evening) )?(?:anchors|routine)$/i))) {
+        out.commands.push(`anchors: clear${m[1] && !/daily/i.test(m[1]) ? ` ${m[1].toLowerCase()}` : ''}`); continue;
+      }
+      if ((m = s.match(/^(?:please )?(?:take|remove|drop) (.+?) (?:off|from|out of) (?:my |the )?(?:(?:daily|morning|evening|midday) )?(?:anchors?|routine)$/i))) { out.commands.push(`anchor: ${m[1].replace(/^(?:the|my) /i, '')} | off`); continue; }
+      if ((m = s.match(/^(?:please )?(?:add|put|bring back|bring) (.+?)(?: back)? (?:to|on|in|into|as) (?:my |the |an? )?(?:new )?(?:(daily|morning|evening|midday) )?(?:anchors?|routine)$/i))
+        || ((m = s.match(/^(?:please )?(?:add )?(?:an? )?(?:new )?(daily|morning|evening|midday) anchor:? (.+)$/i)) && (m = [m[0], m[2], m[1]]))) {
+        const when = m[2] && !/daily/i.test(m[2]) ? ` | ${m[2].toLowerCase()}` : '';
+        const what = m[1].replace(/^(?:the|my) /i, '');
+        // "stretch, read and journal" is three; "brush and floss" is one
+        for (const w of /,/.test(what) ? what.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).filter(Boolean) : [what]) out.commands.push(`anchor: ${w}${when}`);
+        continue;
+      }
       // a recurring item changed from now on: "from now on the gym is Mondays, Wednesdays and Fridays", "stop the pool filter from now on"
       if ((m = s.match(/^(?:stop|no more) (?:the |my |doing )?(.+?) (?:from now on|for good|permanently|altogether|going forward)$/i)) || (m = s.match(/^stop repeating (?:the |my )?(.+)$/i))) { out.commands.push(`series: ${m[1]} | stop`); continue; }
       if ((m = s.match(/^(?:from now on|going forward),? (?:do |have |put |make )?(?:the |my )?(.+?) (?:only )?(after|before) (\d{1,2})(?::(\d{2}))? ?([ap]\.?m\.?)?$/i))) {
